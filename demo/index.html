@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yugapro · Yoga Pose Lab</title>
+<meta name="description" content="Explore the Yugapro yoga scoring engine with a synthetic Downward Dog pose. 无需上传视频即可体验瑜伽体式评分。">
+<link rel="stylesheet" href="style.css">
+<header><nav><strong><svg width="36" height="36" viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#105849"/><path d="M7 28L19 12L33 28M19 12L23 28" stroke="#d4f799" stroke-width="3.3" stroke-linecap="round"/><circle cx="19" cy="12" r="4" fill="#ffac73"/></svg>Yugapro</strong>
+<div class="actions"><button id="lang">English</button><a href="https://github.com/Cnotd/Yugapro" target="_blank" rel="noopener"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 3l-4 18"/></svg>GitHub</a></div></nav></header>
+<main>
+<div class="title"><div><h1 data-en="Yoga pose lab">瑜伽体式实验室</h1><p data-en="Adjust the pose to explore how joint angles and motion affect the score.">调节姿势，看看关节角度和身体晃动如何影响得分。</p></div>
+<a class="download" href="https://github.com/Cnotd/Yugapro/releases/download/v1.1.0/Yugapro-1.1.0.zip"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span data-en="Get the full app">下载完整版</span></a></div>
+<div class="layout">
+<section class="studio">
+<div class="scene">
+<div class="top"><b data-en="Downward Dog">下犬式</b><span data-en="Synthetic · 12 frames">合成示例 · 12 帧</span></div>
+<svg id="pose" viewBox="0 0 760 452" role="img" aria-label="Downward Dog">
+<defs><pattern id="grid" patternUnits="userSpaceOnUse" width="38" height="38"><path d="M38 0H0V38" fill="none" stroke="#bcf4d6" opacity=".13"/></pattern>
+<linearGradient id="leg" x2="0" y2="1"><stop stop-color="#92baa7"/><stop offset="1" stop-color="#619a8b"/></linearGradient></defs>
+<rect width="760" height="452" fill="url(#grid)"/>
+<path d="M23 401H732" stroke="#a6d6bc" opacity=".45"/>
+<rect x="36" y="397" width="676" height="7" rx="3" fill="#61998c"/>
+<g fill="#b87652"><path d="M250 247L84 389 37 394Q29 401 43 401H99L267 264Z"/><path d="M652 383L628 396Q622 402 635 401H679L674 380Z"/></g>
+<g fill="#efb48e">
+<path d="M269 239Q249 205 218 243L149 308Q136 314 75 383L31 394Q20 401 42 401H85Q91 399 96 392L175 330Q217 303 269 254Z"/>
+<path d="M232 247L221 282Q206 300 219 322L232 342Q237 345 242 338L252 337Q254 337 254 329L267 319Q279 313 260 282L254 258Z"/>
+<path d="M653 368L654 384Q651 389 609 396Q603 401 617 401H669Q680 399 669 379L665 362Z"/>
+</g>
+<path d="M214 285Q188 312 224 341Q203 296 264 295L251 278Q231 266 214 285" fill="#102926"/>
+<circle cx="207" cy="320" r="15" fill="#102926"/>
+<path d="M367 94Q304 141 225 225Q225 277 280 254L412 132Z" fill="#edb08a"/>
+<path d="M318 135Q260 182 226 224Q222 277 282 252L348 194Z" fill="#f58d65"/>
+<path d="M239 235Q211 244 183 278L205 296Q246 276 259 251Q269 223 239 235" fill="#efb48e"/>
+<g id="legs" fill="url(#leg)"><path id="thigh"/><path id="shin"/></g>
+<g id="skeleton" stroke="#deff97" stroke-width="3" fill="none" stroke-linejoin="round">
+<polyline id="line"/><g fill="#0d3f39"><circle cx="83" cy="390" r="6"/><circle cx="163" cy="317" r="6"/><circle cx="245" cy="243" r="7"/><circle cx="398" cy="102" r="7"/><circle cx="662" cy="390" r="6"/></g></g>
+<g id="knee"><circle r="22" fill="#ffa766" opacity=".24"/><circle r="10" stroke="#fff4de" stroke-width="3" fill="#ff9758"/><path d="M10 -10L54 -54H73" fill="none" stroke="#ffb584" stroke-width="2"/><rect x="72" y="-75" width="104" height="42" rx="12" fill="#ffbd87"/><text id="angle" x="124" y="-46" text-anchor="middle" font-size="24" fill="#243732" font-weight="bold"/></g>
+</svg>
+<div class="legend"><span data-en="Joint alignment">关节连线</span><span data-en="Knee angle">膝关节角度</span></div>
+</div>
+<div class="controls">
+<div class="row"><b data-en="Pose controls">姿势调节</b><button id="reset" data-en="Reset">重置</button></div>
+<div class="ranges"><label><span data-en="Knee bend">屈膝幅度</span><output id="bv"></output><input type="range" id="bend" min="0" max="40" value="14"></label>
+<label><span data-en="Body sway">身体晃动</span><output id="sv"></output><input type="range" id="sway" min="0" max="10" value="3"></label></div>
+<div class="presets"><button data-p="4,0" data-en="Steady">平稳伸展</button><button data-p="32,2" data-en="Bent knees">明显屈膝</button><button data-p="8,10" data-en="High sway">大幅晃动</button></div>
+</div></section>
+<section class="panel">
+<h2 data-en="Assessment">评估结果</h2>
+<div class="rating"><div id="ring"><div aria-live="polite"><strong id="total">–</strong><small>/ 100</small></div></div>
+<div class="breakdown" id="breakdown"></div></div>
+<h3 data-en="Joint angles">关节分析</h3>
+<table><thead><tr><th data-en="Joint">关节</th><th data-en="Mean">平均角度</th><th data-en="Reference">参考范围</th></tr></thead><tbody id="joints"></tbody></table>
+<div class="note"><b data-en="What changed?">评分解读</b><p id="feedback"></p></div>
+<details><summary data-en="How scoring works">评分是怎么算的？</summary>
+<p data-en="Each setting uses 12 synthetic frames scored by Yugapro. Accuracy counts joint angles within range. Stability measures shoulder and hip motion. Coordination uses angle variation and tops out at 28/30 in v1.1.0. The diagram shows the central pose.">每组参数对应 12 帧合成数据。准确性按关节达标比例计分，稳定性取决于肩髋位移，协调性取决于角度波动，在 v1.1.0 中最高为 28/30。图中显示中心姿势。</p>
+<a href="scores.json" download data-en="Download score data">下载评分数据</a></details>
+</section></div>
+<footer><span data-en="Synthetic poses only. Download the full app to analyze videos locally.">仅演示合成姿势。分析自己的视频，请下载完整版在本机运行。</span><a href="https://github.com/Cnotd/Yugapro/blob/main/LICENSE">Yugapro v1.1.0 · MIT</a></footer>
+</main><script src="app.js"></script></html>

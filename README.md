@@ -1,6 +1,6 @@
 # Yugapro
 
-[v1.1.0](CHANGELOG.md) · [MIT](LICENSE)
+[**Try the live demo**](https://yugapro.steven-yy-3640.chatgpt.site) · [v1.1.0](CHANGELOG.md) · [MIT](LICENSE)
 
 [中文说明](README.zh-CN.md) · [Tests and contributions](CONTRIBUTING.md) · [Privacy](SECURITY.md)
 

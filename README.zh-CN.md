@@ -1,6 +1,6 @@
 # Yugapro 瑜伽动作评估
 
-[v1.1.0](CHANGELOG.md) · [MIT](LICENSE)
+[**在线体验**](https://yugapro.steven-yy-3640.chatgpt.site) · [v1.1.0](CHANGELOG.md) · [MIT](LICENSE)
 
 [English](README.md) · [测试与贡献](CONTRIBUTING.md) · [数据与隐私](SECURITY.md)
 
