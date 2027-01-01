@@ -1,264 +1,77 @@
-# 瑜伽动作评估系统
+# Yugapro
 
-基于多模态大模型的智能瑜伽动作评估系统
+[中文说明](README.zh-CN.md) · [Tests and contributions](CONTRIBUTING.md) · [Privacy](SECURITY.md)
 
-## 项目概述
+**Explore how joint angles affect a yoga pose score.** Move the knee in a synthetic Downward Dog, then inspect the same calculation on your own short clip. The Chinese web interface runs locally. The default rules need no API key, GPU, or hosted model.
 
-本系统利用计算机视觉和人工智能技术,对用户上传的瑜伽动作视频进行自动分析,给出专业评分和改进建议。
+![Yugapro demo with an adjustable knee, joint angle and rule score](docs/demo.png)
 
-### 核心功能
+## Try the demo
 
-- ✅ 视频上传与预处理
-- ✅ 人体关键点检测(33个关键点)
-- ✅ 关节角度计算与分析
-- ✅ 动作稳定性评估
-- ✅ AI大模型专业评估(支持Ollama)
-- ✅ 可视化结果展示
-- ✅ 骨骼标注视频生成
+From the repository root, use Python 3.11 or 3.12 in a fresh virtual environment.
 
-### 支持的瑜伽动作
-
-1. 下犬式
-2. 树式
-3. 战士一式
-4. 三角式
-5. 猫牛式
-
-## 环境要求
-
-- Python 3.9+
-- Windows 10/11 或 Linux
-- (可选) NVIDIA GPU 6GB+ 显存
-- (可选) Ollama 本地大模型服务
-
-## 安装步骤
-
-### 1. 克隆或下载项目
-
-```bash
-cd d:/yuga_test
+```sh
+python -m venv .venv
+# Windows PowerShell users can activate with .\.venv\Scripts\Activate.ps1
+source .venv/bin/activate
+python -m pip install -r requirements-web.txt
+python python_api.py
 ```
 
-### 2. 创建虚拟环境(推荐)
+Open [the home page](http://127.0.0.1:5000/) and drag the slider. Compare [bend 0](http://127.0.0.1:5000/api/demo?bend=0) with [bend 12](http://127.0.0.1:5000/api/demo?bend=12) to see the points and angle statistics. Each request generates 12 synthetic frames. It creates no user or assessment record.
 
-```bash
-python -m venv venv
+## Analyze video
 
-# Windows
-venv\Scripts\activate
+Stop the server and run the following in the same environment. The video stack pins MediaPipe Solutions and uses a single OpenCV distribution.
 
-# Linux/Mac
-source venv/bin/activate
+```sh
+python -m pip install -r requirements-video.txt
+python python_api.py
 ```
 
-### 3. 安装依赖
+Register locally, select a pose, and upload a short, steady, full-body MP4, MOV or AVI. Limits are 100 MiB, 120 seconds and 14,400 decoded frames. One upload runs at a time. Codec support depends on OpenCV. Use the history tab for saved results.
 
-```bash
-pip install -r requirements.txt
+| Stage | Implementation |
+| --- | --- |
+| Decode | [Stream RGB frames](src/video_reader.py) into a new MediaPipe tracker per clip |
+| Measure | [Correct for frame aspect ratio](src/services/assessment_pipeline.py) before calculating 2D angles |
+| Score | [Compare measured joints](src/simple_evaluator.py) against [pose ranges](config/settings.py) |
+| Inspect | Show score source, frame coverage, deviations and suggestions. Store results in SQLite |
+
+The web app offers Downward Dog, Tree, Warrior I, Triangle and Half Moon. It assumes the selected pose. Cat Cow needs spinal motion measurements unavailable in this implementation. Perspective, occlusion, missing frames and the bent-leg heuristic can all change results. Scores are experimental and have no clinical validation.
+
+## Configuration
+
+Set environment variables before starting the server. See [privacy and storage](SECURITY.md) before using real footage.
+
+| Variable | Default and behavior |
+| --- | --- |
+| `YOGA_API_PORT` | 5000, UI and API on the same origin |
+| `YOGA_DB_PATH` | System temporary directory under `yuga_test/yoga_assessment.db`. Choose a private persistent path to retain history |
+| `YOGA_UPLOAD_DIR` | `uploads/`. Set `YOGA_KEEP_UPLOADS=1` to retain originals |
+| `YOGA_FEEDBACK` | `rules` by default. Optional `ollama` or `qwen` sends a frame and summary to the configured model. Qwen requires `QWEN_API_KEY`. Invalid model responses fall back to rules |
+| `YOGA_TEST_MODE` | Off. Set to 1 only with a separate test database. Uploads then return a labeled fixture worth 88 points |
+| `DEFAULT_ADMIN_PASSWORD` | Unset. Optional admin bootstrap requires at least 12 characters. Also rotates the legacy default password at startup |
+
+### Local container
+
+```sh
+docker build -t yugapro .
+docker run --rm -p 127.0.0.1:5000:5000 -v yugapro-data:/data yugapro
 ```
 
-## 使用方法
+### API and compatibility
 
-### 方法一: 使用Ollama(推荐,获得AI评估)
+`GET /api/health` shows the configured mode. `GET /api/pose/standards` lists supported names. Use JSON username and password at `POST /api/auth/register` or `/api/auth/login`, then send `Authorization: Bearer <access_token>` for private routes.
 
-1. 安装Ollama: https://ollama.ai/
+1. Send multipart fields `video` and `pose_name` to `POST /api/assessment/upload`. A 202 response contains a task ID. If busy the server returns 429.
+2. Poll `GET /api/assessment/<id>` until completed or failed. Read `error` on failure.
+3. Read `GET /api/assessment/<id>/result` or `GET /api/user/assessments` for saved history. Task IDs are process-local.
 
-2. 拉取Qwen模型(或其他支持视觉的模型):
-```bash
-ollama pull qwen:7b
-```
+For compatibility the wire keys remain `structure_score` (accuracy, 40), `alignment_score` (stability, 30) and `stability_score` (coordination, 30). Historical rows retain their original scoring conventions.
 
-3. 启动系统:
-```bash
-python run.py
-```
+The instructions cover the Flask app. The earlier Python UI, [archive tools](tools/view_archive.py), Rust backend and thesis materials have separate workflows. Next steps include a consented evaluation set and more reliable side detection.
 
-4. 打开浏览器访问: http://localhost:7860
+## License
 
-### 方法二: 不使用Ollama(基础评估)
-
-1. 直接启动系统:
-```bash
-python run.py
-```
-
-2. 系统将使用基础统计分析进行评估,功能受限
-
-## 项目结构
-
-```
-yoga_assessment_system/
-├── src/                    # 源代码目录
-│   ├── video_reader.py     # 视频读取模块
-│   ├── pose_detector.py    # 关键点检测模块
-│   ├── angle_calculator.py # 角度计算模块
-│   ├── stats_calculator.py # 统计分析模块
-│   ├── prompt_builder.py   # 提示词构建模块
-│   ├── ollama_client.py    # Ollama客户端
-│   ├── result_parser.py    # 结果解析模块
-│   ├── frame_sampler.py    # 帧采样模块
-│   ├── archive_manager.py  # 归档管理模块
-│   └── app.py             # Gradio主界面
-├── config/                 # 配置文件
-│   └── settings.py        # 动作标准库
-├── utils/                  # 工具函数
-│   ├── video_utils.py     # 视频处理工具
-│   └── visualization.py   # 可视化工具
-├── data/                  # 数据目录
-│   ├── raw/              # 原始视频（待处理）
-│   ├── temp/             # 临时输出（处理中间文件）
-│   └── archive/          # 最终归档（长期保存）
-│       └── index.json    # 归档索引
-├── temp_tests/           # 测试脚本
-│   ├── test_ardhakati.py          # 单视频测试
-│   └── test_mediapipe_batch.py   # 批量处理
-├── requirements.txt       # 依赖列表
-├── README.md              # 项目说明
-├── ARCHIVE_GUIDE.md      # 归档系统指南
-├── ENV_SETUP.md          # 环境配置说明
-├── archive_results.py    # 手动归档脚本
-├── view_archive.py       # 查看归档脚本
-└── run.py                # 启动脚本
-```
-
-## 归档系统
-
-本系统包含完整的归档管理功能，用于组织和管理标注结果。
-
-### 归档目录结构
-
-```
-data/archive/
-├── index.json           # 归档索引
-└── {动作名}/
-    └── {视频名}/
-        ├── video_annotated.mp4  # 标注视频
-        ├── best_frames/         # 最佳帧（5张）
-        ├── analysis.png         # 分析图表
-        └── metadata.json       # 元数据
-```
-
-### 使用归档功能
-
-**自动归档**（推荐）：
-```bash
-# 处理视频并自动归档
-python temp_tests/test_ardhakati.py
-
-# 批量处理并自动归档
-python temp_tests/test_mediapipe_batch.py
-```
-
-**手动归档**：
-```bash
-# 归档 temp/ 下所有标注结果
-python archive_results.py
-
-# 查看归档内容
-python view_archive.py
-```
-
-详细说明请查看 [ARCHIVE_GUIDE.md](ARCHIVE_GUIDE.md)
-
-## 系统架构
-
-```
-用户上传视频
-    ↓
-[VideoReader] → 视频信息
-    ↓
-[PoseDetector] → 33个关键点坐标(逐帧)
-    ↓
-[AngleCalculator] → 各关节角度(逐帧)
-    ↓
-[StatsCalculator] → 统计特征 + 稳定性评分
-    ↓
-[PromptBuilder] → 结构化提示词
-    ↓
-[OllamaClient] → 调用Qwen模型
-    ↓
-[ResultParser] → 分数 + 问题 + 建议
-    ↓
-[Gradio界面] → 可视化展示
-```
-
-## 评估维度
-
-系统从三个维度评估瑜伽动作:
-
-1. **角度准确性** (40分): 主要关节角度是否在标准范围内
-2. **动作稳定性** (30分): 动作是否稳定,是否有过大晃动
-3. **整体协调性** (30分): 动作是否流畅,身体各部位是否协调
-
-## 评估输出
-
-每个视频评估后,系统将生成:
-
-1. **标注视频**: 显示骨骼连线和关键点
-2. **评分分布图**: 各维度得分可视化
-3. **角度变化曲线**: 关键关节角度随时间变化
-4. **评估报告**: 包含分数、主要问题和改进建议
-
-## 性能要求
-
-- 视频处理速度: ≤30秒/分钟视频
-- 模型推理速度: ≤10秒/次
-- 显存占用: ≤4GB
-- 支持视频格式: mp4, avi, mov
-- 最大文件大小: 100MB
-- 最大视频时长: 2分钟
-
-## 常见问题
-
-### Q: 无法连接到Ollama服务怎么办?
-
-A: 请确保:
-1. Ollama服务已启动
-2. 端口11434未被占用
-3. 已拉取对应的模型
-
-### Q: 关键点检测失败怎么办?
-
-A: 请确保:
-1. 视频中有人物
-2. 光线充足
-3. 人物姿态清晰可见
-
-### Q: 评估结果不准确怎么办?
-
-A: 系统评估仅供参考,建议:
-1. 配合专业瑜伽教练指导
-2. 从多个角度拍摄视频
-3. 选择光线明亮、背景整洁的环境
-
-## 技术栈
-
-- **计算机视觉**: OpenCV, MediaPipe
-- **机器学习**: NumPy
-- **大模型**: Ollama (可选)
-- **界面框架**: Gradio
-- **可视化**: Matplotlib
-
-## 许可证
-
-MIT License
-
-## 作者
-
-AI助手 - 基于多模态大模型的瑜伽动作评估系统
-
-## 更新日志
-
-### v1.0.0 (2024)
-- 初始版本发布
-- 支持5种瑜伽动作评估
-- 集成MediaPose关键点检测
-- 集成Ollama大模型评估
-- Web界面展示
-# 论文与项目说明
-
-- 论文 LaTeX 源文件：`thesis_yoga.tex`
-- 论文编译结果：`thesis_yoga.pdf`
-- 论文内容与项目实现对应补充：`THESIS_PROJECT_SUPPLEMENT.md`
-
-如果你需要把毕业设计论文中的系统背景、开发过程、架构演进、关键调试问题和测试结论与代码实现对应起来，建议优先阅读 `THESIS_PROJECT_SUPPLEMENT.md`。
+The original README identifies the project as MIT License. The repository has no standalone license file at this revision. Confirm scope with the maintainer before redistributing code, thesis materials, recordings or third-party assets.
