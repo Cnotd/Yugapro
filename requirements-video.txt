@@ -1,0 +1,6 @@
+-r requirements-web.txt
+# MediaPipe Solutions API, single OpenCV distribution
+mediapipe==0.10.21
+opencv-contrib-python==4.11.0.86
+requests>=2.32,<3
+Pillow>=10,<14

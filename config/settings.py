@@ -99,6 +99,10 @@ POSE_NAME_ALIASES = {
 }
 
 
+# The current 2D landmarks cannot measure spinal flexion/extension.
+WEB_POSES = {name: spec for name, spec in POSE_STANDARDS.items() if name != "猫牛式"}
+
+
 def get_pose_standard(pose_name):
     """按中文名或英文别名获取动作标准。"""
     normalized_name = POSE_NAME_ALIASES.get(pose_name, pose_name)

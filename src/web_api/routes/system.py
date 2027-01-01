@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from config.settings import POSE_NAME_ALIASES, WEB_POSES
+from src import __version__
 from flask import Blueprint, current_app, jsonify
 
 
@@ -15,9 +17,11 @@ def health_check():
         {
             "service": "yoga-assessment-api",
             "status": "ok",
-            "version": "0.2.0",
+            "version": __version__,
             "backend": "Python Flask",
             "test_mode": context.test_mode,
+            "keep_uploads": context.keep_uploads and not context.test_mode,
+            "feedback": "test_mode" if context.test_mode else context.assessment_pipeline.feedback,
         }
     )
 
@@ -31,98 +35,49 @@ def public_stats():
             "total_assessments": stats.get("total_assessments", 0),
             "total_users": stats.get("total_users", 0),
             "avg_score": stats.get("average_score", 0),
-            "pose_types": stats.get("pose_types", 0),
+            "pose_types": len(WEB_POSES),
         }
     )
 
 
 @system_bp.get("/pose/standards")
 def get_pose_standards():
-    return jsonify(
-        [
-            {
-                "id": 1,
-                "pose_name": "Mountain Pose",
-                "pose_name_cn": "山式",
-                "difficulty_level": "Beginner",
-                "hip_min": 170.0,
-                "hip_max": 180.0,
-                "knee_min": 165.0,
-                "knee_max": 180.0,
-                "shoulder_min": 170.0,
-                "shoulder_max": 180.0,
-                "spine_min": 0.0,
-                "spine_max": 10.0,
-            },
-            {
-                "id": 2,
-                "pose_name": "Tree Pose",
-                "pose_name_cn": "树式",
-                "difficulty_level": "Intermediate",
-                "hip_min": 150.0,
-                "hip_max": 175.0,
-                "knee_min": 160.0,
-                "knee_max": 180.0,
-                "shoulder_min": 160.0,
-                "shoulder_max": 180.0,
-                "spine_min": 0.0,
-                "spine_max": 15.0,
-            },
-            {
-                "id": 3,
-                "pose_name": "Warrior II",
-                "pose_name_cn": "战士二式",
-                "difficulty_level": "Intermediate",
-                "hip_min": 140.0,
-                "hip_max": 170.0,
-                "knee_min": 155.0,
-                "knee_max": 175.0,
-                "shoulder_min": 160.0,
-                "shoulder_max": 180.0,
-                "spine_min": 0.0,
-                "spine_max": 20.0,
-            },
-            {
-                "id": 4,
-                "pose_name": "Triangle Pose",
-                "pose_name_cn": "三角式",
-                "difficulty_level": "Intermediate",
-                "hip_min": 150.0,
-                "hip_max": 175.0,
-                "knee_min": 160.0,
-                "knee_max": 180.0,
-                "shoulder_min": 155.0,
-                "shoulder_max": 180.0,
-                "spine_min": 5.0,
-                "spine_max": 25.0,
-            },
-            {
-                "id": 5,
-                "pose_name": "Chair Pose",
-                "pose_name_cn": "椅子式",
-                "difficulty_level": "Beginner",
-                "hip_min": 130.0,
-                "hip_max": 160.0,
-                "knee_min": 150.0,
-                "knee_max": 175.0,
-                "shoulder_min": 165.0,
-                "shoulder_max": 180.0,
-                "spine_min": 0.0,
-                "spine_max": 15.0,
-            },
-            {
-                "id": 6,
-                "pose_name": "Half Moon Pose",
-                "pose_name_cn": "半月式",
-                "difficulty_level": "Intermediate",
-                "hip_min": 155.0,
-                "hip_max": 180.0,
-                "knee_min": 165.0,
-                "knee_max": 180.0,
-                "shoulder_min": 160.0,
-                "shoulder_max": 180.0,
-                "spine_min": 0.0,
-                "spine_max": 20.0,
-            },
-        ]
-    )
+    rows = []
+    for index, (cn, standard) in enumerate(WEB_POSES.items(), start=1):
+        name = next(alias for alias, target in POSE_NAME_ALIASES.items() if target == cn)
+        rows.append({
+            "id": index,
+            "pose_name": name,
+            "pose_name_cn": cn,
+            "angles": standard["angles"],
+            "description": standard["description"],
+            "difficulty_level": "初级" if cn == "下犬式" else "中级",
+        })
+    return jsonify(rows)
+
+
+@system_bp.get("/demo")
+def demo():
+    """Run the same angle/statistics/rule path on synthetic, normalized points."""
+    from flask import request
+    from src.services.assessment_pipeline import measure, rule_result
+
+    try:
+        bend = int(request.args.get("bend", "4"))
+    except ValueError:
+        return jsonify(error="bend must be an integer"), 400
+    if not 0 <= bend <= 12:
+        return jsonify(error="bend must be between 0 and 12"), 400
+    sequence = []
+    for i in range(12):
+        points = []
+        for side in (0, 1):
+            joints = {15: (.08, .80), 13: (.20, .66), 11: (.32, .52),
+                      23: (.52, .28), 25: (.72 - bend / 100, .53), 27: (.92, .8)}
+            for joint, (x, y) in joints.items():
+                points.append({"id": joint + side, "x": x + side * .02,
+                               "y": y + .002 * (i % 3)})
+        sequence.append(points)
+    stats, stability = measure(sequence)
+    result = rule_result(stats, stability, "下犬式", WEB_POSES["下犬式"])
+    return jsonify(**result, points=sequence[0], synthetic=True, frame_count=len(sequence), pose_name="Downward Dog")

@@ -49,7 +49,8 @@ class AssessmentTask:
 class TaskManager:
     """Small process-local task store used by the Flask worker threads."""
 
-    def __init__(self) -> None:
+    def __init__(self, max_finished: int = 128) -> None:
+        self._max_finished = max_finished
         self._lock = Lock()
         self._next_id = 1
         self._tasks: Dict[int, AssessmentTask] = {}
@@ -57,6 +58,9 @@ class TaskManager:
     def create(self, user_id: int, video_path: str, pose_name: str) -> AssessmentTask:
         # 多个上传请求可能并发到达，任务编号和字典写入必须加锁。
         with self._lock:
+            finished = [i for i, task in self._tasks.items() if task.status in TERMINAL_STATUSES]
+            for old_id in finished[:max(0, len(finished) - self._max_finished)]:
+                del self._tasks[old_id]
             task_id = self._next_id
             self._next_id += 1
             task = AssessmentTask(

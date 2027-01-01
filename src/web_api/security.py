@@ -22,7 +22,8 @@ def get_authenticated_user() -> Optional[dict]:
     user_id = get_user_id_from_access_token(token)
     if not user_id:
         return None
-    return current_app.config["YOGA_CONTEXT"].db.get_user_by_id(user_id)
+    user = current_app.config["YOGA_CONTEXT"].db.get_user_by_id(user_id)
+    return user if user and user["is_active"] else None
 
 
 def login_required(func: Callable[..., Any]) -> Callable[..., Any]:

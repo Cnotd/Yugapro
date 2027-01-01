@@ -6,9 +6,8 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>瑜伽动作智能评估系统</title>
-    <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <title>Yugapro · 瑜伽评估</title>
+    <link rel="stylesheet" href="/ui/css/style.css">
 </head>
 <body>
     <div id="app">
@@ -17,7 +16,7 @@
             <div class="container">
                 <div class="logo">
                     <i class="fas fa-spa"></i>
-                    <h1>瑜伽动作智能评估系统</h1>
+                    <h1>Yugapro · 瑜伽评估</h1>
                 </div>
                 <nav class="nav">
                     <a href="#" class="nav-link active" data-page="home">
@@ -61,8 +60,8 @@
             <section id="page-home" class="page active">
                 <div class="hero">
                     <div class="hero-content">
-                        <h2>智能 · 专业 · 便捷</h2>
-                        <p>基于人工智能技术，为您提供专业的瑜伽动作评估服务</p>
+                        <h2>从关节角度看体式</h2>
+                        <p>拖动滑块体验评分，无需账号或视频。登录后可上传自己的练习片段。</p>
                         <div class="hero-stats">
                             <div class="stat-item">
                                 <span class="stat-number" id="total-assessments">0</span>
@@ -81,60 +80,41 @@
                             <i class="fas fa-play"></i> 开始评估
                         </button>
                     </div>
-                    <div class="hero-visual">
-                        <div class="pose-visualization">
-                            <svg viewBox="0 0 200 300" class="pose-svg">
-                                <!-- Simplified pose skeleton -->
-                                <circle cx="100" cy="40" r="20" class="landmark" data-point="nose"/>
-                                <line x1="100" y1="60" x2="70" y2="100" class="bone"/>
-                                <line x1="100" y1="60" x2="130" y2="100" class="bone"/>
-                                <circle cx="70" cy="100" r="8" class="landmark" data-point="left_shoulder"/>
-                                <circle cx="130" cy="100" r="8" class="landmark" data-point="right_shoulder"/>
-                                <line x1="70" y1="108" x2="50" y2="150" class="bone"/>
-                                <line x1="130" y1="108" x2="150" y2="150" class="bone"/>
-                                <circle cx="50" cy="150" r="6" class="landmark" data-point="left_elbow"/>
-                                <circle cx="150" cy="150" r="6" class="landmark" data-point="right_elbow"/>
-                                <line x1="70" y1="100" x2="70" y2="180" class="bone"/>
-                                <line x1="130" y1="100" x2="130" y2="180" class="bone"/>
-                                <circle cx="70" cy="180" r="8" class="landmark" data-point="left_hip"/>
-                                <circle cx="130" cy="180" r="8" class="landmark" data-point="right_hip"/>
-                                <line x1="70" y1="188" x2="60" y2="250" class="bone"/>
-                                <line x1="130" y1="188" x2="140" y2="250" class="bone"/>
-                                <circle cx="60" cy="250" r="6" class="landmark" data-point="left_knee"/>
-                                <circle cx="140" cy="250" r="6" class="landmark" data-point="right_knee"/>
-                                <line x1="60" y1="256" x2="50" y2="290" class="bone"/>
-                                <line x1="140" y1="256" x2="150" y2="290" class="bone"/>
-                                <circle cx="50" cy="290" r="5" class="landmark" data-point="left_ankle"/>
-                                <circle cx="150" cy="290" r="5" class="landmark" data-point="right_ankle"/>
-                            </svg>
+                    <div class="lab">
+                        <div class="lab-row">
+                            <strong>下犬式 · 合成示例</strong>
+                            <span>12 帧 / 侧视图</span>
+                        </div>
+                        <svg viewBox="0 0 400 244" role="img" aria-label="侧面关节示意图">
+                            <defs>
+                                <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                                    <path d="M20 0H0V20" fill="none" stroke="#335550"/>
+                                </pattern>
+                            </defs>
+                            <rect width="400" height="244" fill="url(#grid)"/>
+                            <path d="M10 220H390" stroke="#78a99c"/>
+                            <polyline id="demo-line" fill="none" stroke="#d8fac0"
+                                      stroke-width="6" stroke-linejoin="round"/>
+                            <g id="demo-joints" fill="#ffb361" stroke="#153f39" stroke-width="3"></g>
+                        </svg>
+                        <label for="bend">左右滑动，观察膝关节角度和得分的变化</label>
+                        <input id="bend" type="range" min="0" max="12" value="4">
+                        <div class="lab-row" aria-live="polite">
+                            <span id="demo-angle">计算中…</span>
+                            <strong id="demo-score"></strong>
                         </div>
                     </div>
                 </div>
 
-                <!-- Features -->
                 <div class="features">
-                    <h3>系统特性</h3>
+                    <h3>一次评估如何完成</h3>
                     <div class="feature-grid">
-                        <div class="feature-card">
-                            <i class="fas fa-brain"></i>
-                            <h4>AI智能分析</h4>
-                            <p>基于大语言模型和专业姿态检测算法，提供精准的动作评估</p>
-                        </div>
-                        <div class="feature-card">
-                            <i class="fas fa-shield-alt"></i>
-                            <h4>隐私保护</h4>
-                            <p>完全本地化运行，视频数据不离开您的设备</p>
-                        </div>
-                        <div class="feature-card">
-                            <i class="fas fa-bolt"></i>
-                            <h4>实时反馈</h4>
-                            <p>快速处理，即时获得评估结果和改进建议</p>
-                        </div>
-                        <div class="feature-card">
-                            <i class="fas fa-chart-line"></i>
-                            <h4>进步追踪</h4>
-                            <p>记录您的练习历史，追踪瑜伽水平的提升</p>
-                        </div>
+                        <div class="feature-card"><h4>01　选择视频</h4>
+                            <p>选择一个体式，上传全身清晰可见的短片。请先查看评估页的存储说明。</p></div>
+                        <div class="feature-card"><h4>02　检测关节</h4>
+                            <p>逐帧提取姿态关键点，计算二维关节夹角和位移。拍摄角度会影响读数。</p></div>
+                        <div class="feature-card"><h4>03　查看反馈</h4>
+                            <p>对照角度、稳定性和协调性分项。结果仅供练习参考，不用于医疗诊断。</p></div>
                     </div>
                 </div>
             </section>
@@ -143,12 +123,13 @@
             <section id="page-assessment" class="page">
                 <div class="assessment-container">
                     <div class="upload-section">
+                        <p id="privacy-note" role="status">正在确认评估模式…</p>
                         <h3><i class="fas fa-upload"></i> 上传视频</h3>
                         <div class="upload-area" id="upload-area">
                             <i class="fas fa-cloud-upload-alt"></i>
                             <p>拖拽视频文件到这里，或点击选择</p>
-                            <span class="upload-hint">支持 MP4, AVI, MOV 格式，最大 100MB</span>
-                            <input type="file" id="video-input" accept="video/*" hidden>
+                            <span class="upload-hint">支持 MP4, AVI, MOV 格式，最大 100 MB，最长 120 秒</span>
+                            <input type="file" id="video-input" accept=".mp4,.mov,.avi" hidden>
                         </div>
                         <div class="upload-preview" id="upload-preview" style="display: none;">
                             <video id="preview-video" controls></video>
@@ -176,6 +157,7 @@
                 <div class="result-section" id="result-section" style="display: none;">
                     <h3><i class="fas fa-clipboard-check"></i> 评估结果</h3>
 
+                    <p id="result-source"></p>
                     <div class="result-content">
                         <!-- Score Overview -->
                         <div class="score-overview">
@@ -191,25 +173,25 @@
                             </div>
                             <div class="score-breakdown">
                                 <div class="score-item">
-                                    <span class="score-label">结构准确性</span>
+                                    <span class="score-label">角度准确性</span>
                                     <div class="score-bar">
                                         <div class="score-fill" id="structure-fill" style="width: 0%"></div>
                                     </div>
-                                    <span class="score-value" id="structure-score">0/60</span>
+                                    <span class="score-value" id="structure-score">0/40</span>
                                 </div>
                                 <div class="score-item">
-                                    <span class="score-label">正位性</span>
+                                    <span class="score-label">动作稳定性</span>
                                     <div class="score-bar">
                                         <div class="score-fill" id="alignment-fill" style="width: 0%"></div>
                                     </div>
                                     <span class="score-value" id="alignment-score">0/30</span>
                                 </div>
                                 <div class="score-item">
-                                    <span class="score-label">稳定性</span>
+                                    <span class="score-label">整体协调性</span>
                                     <div class="score-bar">
                                         <div class="score-fill" id="stability-fill" style="width: 0%"></div>
                                     </div>
-                                    <span class="score-value" id="stability-score">0/10</span>
+                                    <span class="score-value" id="stability-score">0/30</span>
                                 </div>
                             </div>
                         </div>
@@ -369,28 +351,10 @@
                 <div class="about-content">
                     <h3><i class="fas fa-info-circle"></i> 关于系统</h3>
                     <div class="about-card">
-                        <h4>系统架构</h4>
-                        <p>本系统采用前后端分离架构：</p>
-                        <ul>
-                            <li><strong>后端</strong>：Rust + Axum 高性能Web框架</li>
-                            <li><strong>前端</strong>：原生JavaScript + CSS</li>
-                            <li><strong>数据库</strong>：SQLite 轻量级数据库</li>
-                            <li><strong>AI模型</strong>：Qwen3-4B 本地大语言模型</li>
-                        </ul>
-                    </div>
-                    <div class="about-card">
-                        <h4>技术特点</h4>
-                        <ul>
-                            <li>高性能：Rust后端提供卓越的处理速度</li>
-                            <li>安全可靠：本地化部署，数据不外传</li>
-                            <li>易于扩展：模块化设计，便于功能扩展</li>
-                            <li>跨平台：支持Windows、macOS、Linux</li>
-                        </ul>
-                    </div>
-                    <div class="about-card">
-                        <h4>版本信息</h4>
-                        <p>当前版本：<span id="version">1.0.0</span></p>
-                        <p>最后更新：2026-04-02</p>
+                        <h4>Yugapro 的评估流程</h4>
+                        <p>Flask 提供页面与 API，SQLite 保存评估记录。MediaPipe 检测姿态，规则引擎根据角度与关节位移计算分数。</p>
+                        <p>默认使用本地规则。启用 Ollama 或 Qwen 后会发送一张关键帧及角度摘要给对应服务。上传前请取得视频中人员同意。</p>
+                        <p>下犬式示例由合成关键点生成。它不访问摄像头、不调用大模型，也不会写入历史记录。</p>
                     </div>
                 </div>
             </section>
@@ -399,12 +363,12 @@
         <!-- Footer -->
         <footer class="footer">
             <div class="container">
-                <p>&copy; 2026 瑜伽动作智能评估系统 | 基于 Rust + JavaScript 构建</p>
+                <p>&copy; 2026 Yugapro · 瑜伽评估 | Flask · MediaPipe · SQLite</p>
             </div>
         </footer>
     </div>
 
-    <script src="js/api.js?v=2"></script>
-    <script src="js/app.js?v=2"></script>
+    <script src="/ui/js/api.js?v=2"></script>
+    <script src="/ui/js/app.js?v=2"></script>
 </body>
 </html>

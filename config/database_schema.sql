@@ -291,9 +291,7 @@ CREATE INDEX IF NOT EXISTS idx_stat_date_type_key ON statistics(stat_date, stat_
 -- 初始化数据
 -- ================================================================
 
--- 插入默认管理员账户
-INSERT OR IGNORE INTO user (username, password, email, role, created_at)
-VALUES ('admin', 'admin123', 'admin@yoga.com', 'admin', datetime('now', 'localtime'));
+-- Admin creation is opt-in at application startup.
 
 -- 插入动作标准数据
 INSERT OR IGNORE INTO pose_standard (pose_name, pose_name_en, category, difficulty_level,

@@ -111,7 +111,7 @@ class AngleCalculator:
         
         return angle
     
-    def _vector_angle(self, v1: np.ndarray, v2: np.ndarray) -> float:
+    def _vector_angle(self, v1: np.ndarray, v2: np.ndarray) -> Optional[float]:
         """计算两个向量的夹角"""
         # 计算点积
         dot_product = np.dot(v1, v2)
@@ -121,7 +121,7 @@ class AngleCalculator:
         norm2 = np.linalg.norm(v2)
         
         if norm1 == 0 or norm2 == 0:
-            return 0.0
+            return None
         
         # 计算余弦值,限制在[-1, 1]范围内
         cos_angle = np.clip(dot_product / (norm1 * norm2), -1.0, 1.0)
@@ -177,8 +177,9 @@ class AngleCalculator:
             dx = left_shoulder[0] - right_shoulder[0]
             dy = left_shoulder[1] - right_shoulder[1]
             
-            angle = np.degrees(np.arctan2(dy, dx))
-            return abs(angle)
+            if not dx and not dy:
+                return None
+            return float(np.degrees(np.arctan2(abs(dy), abs(dx))))
         
         return None
     

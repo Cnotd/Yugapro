@@ -83,3 +83,14 @@ texput.log
 
 # Rust build artifacts
 rust_backend/target/
+
+# Local secrets and data
+.env
+.env.*
+!.env.example
+*.db-shm
+*.db-wal
+*.sqlite-shm
+*.sqlite-wal
+.pytest_cache/
+.coverage

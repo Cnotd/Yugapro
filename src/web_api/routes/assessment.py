@@ -7,6 +7,7 @@ from pathlib import Path
 
 from flask import Blueprint, current_app, jsonify, request
 
+from config.settings import POSE_NAME_ALIASES, WEB_POSES
 from src.web_api.context import ApiContext
 from src.web_api.security import login_required
 
@@ -24,29 +25,34 @@ def upload_video(user):
         return jsonify({"error": "No video file uploaded"}), 400
 
     video_file = request.files["video"]
-    pose_name = request.form.get("pose_name", "Mountain Pose").strip() or "Mountain Pose"
+    pose_name = request.form.get("pose_name", "Downward Dog").strip()
+    if POSE_NAME_ALIASES.get(pose_name, pose_name) not in WEB_POSES:
+        return jsonify(error="Choose a supported pose from /api/pose/standards"), 400
 
-    task = context.task_manager.create(
-        user_id=user["id"],
-        video_path="",
-        pose_name=pose_name,
-    )
-
+    # One CPU inference job at a time. Reject excess work before writing a file.
+    if not context.worker_slot.acquire(blocking=False):
+        return jsonify(error="Assessment in progress. Try again later."), 429
+    task = None
+    saved_path = None
     try:
-        saved_path = context.upload_storage.save_video(video_file, task.id)
-        context.task_manager.update(task.id, progress=10)
-        task.video_path = str(saved_path)
+        saved_path = context.upload_storage.save_video(video_file, user["id"])
+        task = context.task_manager.create(user["id"], str(saved_path), pose_name)
+        threading.Thread(
+            target=_run_assessment_worker,
+            args=(context, task.id, dict(user), saved_path,
+                  video_file.filename or saved_path.name, pose_name, request.remote_addr),
+            daemon=True,
+        ).start()
     except Exception as exc:
-        context.task_manager.update(task.id, status="failed", progress=100, result={"error": str(exc)}, error=str(exc))
-        return jsonify({"error": str(exc)}), 400
-
-    worker = threading.Thread(
-        target=_run_assessment_worker,
-        args=(context, task.id, dict(user), saved_path, video_file.filename or saved_path.name, pose_name, request.remote_addr),
-        daemon=True,
-    )
-    # 后台线程启动后立即返回 202，前端通过任务 id 轮询状态。
-    worker.start()
+        context.worker_slot.release()
+        if task:
+            context.task_manager.update(task.id, status="failed", error="Could not start assessment")
+        if saved_path:
+            saved_path.unlink(missing_ok=True)
+        if isinstance(exc, ValueError):
+            return jsonify(error=str(exc)), 400
+        current_app.logger.exception("Failed to schedule assessment")
+        return jsonify(error="Could not start assessment"), 500
 
     return jsonify({"id": task.id, "assessment_id": task.id, "status": "processing"}), 202
 
@@ -107,7 +113,12 @@ def _run_assessment_worker(
             db_record_id=record_id,
         )
     except Exception as exc:
-        message = str(exc)
+        if isinstance(exc, (ImportError, ModuleNotFoundError)):
+            message = "Video dependencies missing. Install requirements-video.txt."
+        elif isinstance(exc, ValueError):
+            message = str(exc)
+        else:
+            message = "Assessment failed"
         # 任何异常都要写回任务状态，避免前端一直停留在“处理中”。
         context.task_manager.update(
             task_id,
@@ -127,3 +138,9 @@ def _run_assessment_worker(
             )
         except Exception:
             pass
+    finally:
+        try:
+            if context.test_mode or not context.keep_uploads:
+                video_path.unlink(missing_ok=True)
+        finally:
+            context.worker_slot.release()

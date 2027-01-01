@@ -96,7 +96,7 @@ class DatabaseManager:
             cursor.execute("""
                 INSERT INTO user (username, password, email, role, created_at)
                 VALUES (?, ?, ?, ?, ?)
-            """, (username, password, email, role, datetime.now()))
+            """, (username, password, email, role, datetime.now().isoformat(' ')))
             return cursor.lastrowid
 
     def get_user_by_id(self, user_id: int) -> Optional[Dict]:
@@ -121,7 +121,7 @@ class DatabaseManager:
             cursor = conn.cursor()
             cursor.execute("""
                 UPDATE user SET last_login = ? WHERE id = ?
-            """, (datetime.now(), user_id))
+            """, (datetime.now().isoformat(' '), user_id))
 
     def list_users(self, limit: int = 100, offset: int = 0) -> List[Dict]:
         """获取用户列表"""
@@ -211,7 +211,7 @@ class DatabaseManager:
                 record_data.get('video_name'),
                 record_data.get('video_path'),
                 record_data.get('pose_name'),
-                datetime.now(),
+                datetime.now().isoformat(' '),
                 record_data.get('total_score'),
                 record_data.get('structure_score'),
                 record_data.get('alignment_score'),
@@ -481,7 +481,7 @@ class DatabaseManager:
                 video_data.get('video_fps'),
                 video_data.get('video_width'),
                 video_data.get('video_height'),
-                datetime.now(),
+                datetime.now().isoformat(' '),
                 video_data.get('upload_ip'),
                 video_data.get('processing_status', 'pending')
             ))
@@ -502,7 +502,7 @@ class DatabaseManager:
                 WHERE id = ?
             """, (
                 status,
-                datetime.now(),
+                datetime.now().isoformat(' '),
                 error,
                 assessment_record_id,
                 video_id
@@ -649,7 +649,7 @@ class DatabaseManager:
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 user_id, log_type, log_level, action, message,
-                details, ip_address, datetime.now()
+                details, ip_address, datetime.now().isoformat(' ')
             ))
 
     def get_logs(self, log_type: Optional[str] = None,
@@ -697,7 +697,7 @@ class DatabaseManager:
                 feedback_data.get('feedback_type'),
                 feedback_data.get('rating'),
                 feedback_data.get('comment'),
-                datetime.now()
+                datetime.now().isoformat(' ')
             ))
             return cursor.lastrowid
 
@@ -733,7 +733,7 @@ class DatabaseManager:
             cursor.execute("""
                 INSERT INTO tag (tag_name, tag_type, description, created_at)
                 VALUES (?, ?, ?, ?)
-            """, (tag_name, tag_type, description, datetime.now()))
+            """, (tag_name, tag_type, description, datetime.now().isoformat(' ')))
             return cursor.lastrowid
 
     def get_tags(self, tag_type: Optional[str] = None) -> List[Dict]:
@@ -758,7 +758,7 @@ class DatabaseManager:
             cursor.execute("""
                 INSERT OR IGNORE INTO assessment_tag (assessment_id, tag_id, created_at)
                 VALUES (?, ?, ?)
-            """, (assessment_id, tag_id, datetime.now()))
+            """, (assessment_id, tag_id, datetime.now().isoformat(' ')))
 
     def get_assessment_tags(self, assessment_id: int) -> List[Dict]:
         """获取评估记录的标签"""

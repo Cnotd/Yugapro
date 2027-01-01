@@ -4,7 +4,7 @@
  */
 
 class YogaAPI {
-    constructor(baseUrl = 'http://localhost:5000/api') {
+    constructor(baseUrl = '/api') {
         this.baseUrl = baseUrl;
         this.storageKey = 'yoga_auth_session';
         this.accessToken = null;
@@ -86,6 +86,15 @@ class YogaAPI {
     }
 
     async refreshTokenIfNeeded() {
+        if (!this.refreshInFlight) {
+            this.refreshInFlight = this.rotateToken().finally(() => {
+                this.refreshInFlight = null;
+            });
+        }
+        return this.refreshInFlight;
+    }
+
+    async rotateToken() {
         if (!this.refreshToken) {
             this.clearSession();
             return false;
@@ -127,10 +136,10 @@ class YogaAPI {
 
     async authFetch(path, options = {}) {
         const url = `${this.baseUrl}${path}`;
-        const isAuthRoute = path.startsWith('/auth/');
+        const isPublic = ['/auth/login', '/auth/register', '/auth/refresh'].includes(path);
 
         // 非认证接口统一走令牌检查，调用方不用重复处理登录状态。
-        if (!isAuthRoute) {
+        if (!isPublic) {
             const ok = await this.ensureAccessToken();
             if (!ok) {
                 throw new Error('Unauthorized');
@@ -144,7 +153,7 @@ class YogaAPI {
         }
 
         // 上传 FormData 时不能手动设置 Content-Type，浏览器需要自动补 boundary。
-        if (!isAuthRoute && this.accessToken) {
+        if (!isPublic && this.accessToken) {
             headers.set('Authorization', `Bearer ${this.accessToken}`);
         }
 
@@ -153,7 +162,7 @@ class YogaAPI {
             headers,
         });
 
-        if (response.status === 401 && !isAuthRoute) {
+        if (response.status === 401 && !isPublic) {
             // access token 过期时自动刷新并重试一次，提升长时间打开页面的可用性。
             const refreshed = await this.refreshTokenIfNeeded();
             if (refreshed) {

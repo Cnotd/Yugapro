@@ -1,0 +1,17 @@
+**
+!Dockerfile
+!requirements-video.txt
+!requirements-web.txt
+!python_api.py
+!config/
+!config/*.py
+!config/database_schema.sql
+!src/
+!src/**/*.py
+!js_frontend/
+!js_frontend/index.html
+!js_frontend/js/*.js
+!js_frontend/css/*.css
+**/__pycache__/
+**/.env*
+**/*.db*
