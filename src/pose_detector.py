@@ -172,7 +172,12 @@ class PoseDetector:
         self.detection_count = 0
         self.success_count = 0
     
-    def __del__(self):
+    def close(self):
         """释放资源"""
-        if hasattr(self, 'pose'):
-            self.pose.close()
+        pose = getattr(self, "pose", None)
+        if pose is not None:
+            self.pose = None
+            pose.close()
+
+    def __del__(self):
+        self.close()

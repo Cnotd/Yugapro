@@ -30,7 +30,7 @@ app = create_app()
 
 
 def main() -> None:
-    host = os.environ.get("YOGA_API_HOST", "0.0.0.0")
+    host = os.environ.get("YOGA_API_HOST", "127.0.0.1")
     port = int(os.environ.get("YOGA_API_PORT", "5000"))
     debug = os.environ.get("YOGA_API_DEBUG", "").strip().lower() in {"1", "true", "yes", "on"}
 

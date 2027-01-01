@@ -6,7 +6,7 @@
 import cv2
 import numpy as np
 from pathlib import Path
-from typing import Tuple, List, Optional
+from typing import Iterator, Tuple, List, Optional
 import os
 
 from config.settings import VIDEO_CONFIG
@@ -20,56 +20,45 @@ class VideoReader:
         self.video_info = {}
     
     def read(self, video_path: str) -> Tuple[dict, List[np.ndarray]]:
-        """
-        读取视频文件
-        
-        Args:
-            video_path: 视频文件路径
-            
-        Returns:
-            video_info: 视频信息字典
-            frames: 视频帧列表
-            
-        Raises:
-            ValueError: 视频文件格式不支持或质量不合格
-        """
-        # 检查文件是否存在
-        if not Path(video_path).exists():
-            raise FileNotFoundError(f"视频文件不存在: {video_path}")
-        
-        # 检查文件格式
-        ext = Path(video_path).suffix.lower()
-        if ext not in VIDEO_CONFIG["supported_formats"]:
-            raise ValueError(f"不支持的视频格式: {ext}")
-        
-        # 检查文件大小
-        file_size_mb = os.path.getsize(video_path) / (1024 * 1024)
-        if file_size_mb > VIDEO_CONFIG["max_size_mb"]:
-            raise ValueError(f"视频文件过大: {file_size_mb:.2f}MB (最大支持{VIDEO_CONFIG['max_size_mb']}MB)")
-        
-        # 打开视频
-        self.cap = cv2.VideoCapture(video_path)
-        if not self.cap.isOpened():
-            raise ValueError(f"无法打开视频文件: {video_path}")
-        
-        # 提取视频信息
-        self.video_info = self._extract_info()
-        
-        # 检查视频时长
-        if self.video_info["duration"] > VIDEO_CONFIG["max_duration_sec"]:
-            self.cap.release()
-            raise ValueError(f"视频时长过长: {self.video_info['duration']:.1f}秒 (最大支持{VIDEO_CONFIG['max_duration_sec']}秒)")
-        
-        # 读取视频帧
-        frames = self._read_frames()
-        
-        # 质量检查
+        """Keep the list API for scripts that need every frame."""
+        frames = list(self.iter_frames(video_path))
         self._quality_check(frames)
-        
-        self.cap.release()
-        
         return self.video_info, frames
-    
+
+    def iter_frames(self, video_path: str) -> Iterator[np.ndarray]:
+        """Stream RGB frames and close the decoder on failure or generator close."""
+        path = Path(video_path)
+        if not path.is_file():
+            raise FileNotFoundError("Video file not found")
+        if path.suffix.lower() not in VIDEO_CONFIG["supported_formats"]:
+            raise ValueError("Unsupported video format")
+        if path.stat().st_size > VIDEO_CONFIG["max_size_mb"] * 1024**2:
+            raise ValueError("Video is too large")
+        self.cap = cv2.VideoCapture(str(path))
+        try:
+            if not self.cap.isOpened():
+                raise ValueError("Cannot decode this video")
+            self.video_info = self._extract_info()
+            fps = self.video_info["fps"]
+            if not np.isfinite(fps) or fps <= 0:
+                raise ValueError("Invalid frame rate")
+            if self.video_info["duration"] > VIDEO_CONFIG["max_duration_sec"]:
+                raise ValueError("Video exceeds 120 seconds")
+            count = 0
+            while True:
+                ok, frame = self.cap.read()
+                if not ok:
+                    break
+                count += 1
+                if count > 14400 or count > fps * VIDEO_CONFIG["max_duration_sec"] + 1:
+                    raise ValueError("Video exceeds frame or duration limit")
+                yield cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            if not count:
+                raise ValueError("Video contains no frames")
+            self.video_info.update(frame_count=count, duration=count / fps)
+        finally:
+            self.cap.release()
+
     def _extract_info(self) -> dict:
         """提取视频基本信息"""
         fps = self.cap.get(cv2.CAP_PROP_FPS)
@@ -86,18 +75,6 @@ class VideoReader:
             "duration": duration,
             "resolution": f"{width}x{height}"
         }
-    
-    def _read_frames(self) -> List[np.ndarray]:
-        """读取所有视频帧"""
-        frames = []
-        while True:
-            ret, frame = self.cap.read()
-            if not ret:
-                break
-            # 转换为RGB格式
-            frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            frames.append(frame_rgb)
-        return frames
     
     def _quality_check(self, frames: List[np.ndarray]):
         """

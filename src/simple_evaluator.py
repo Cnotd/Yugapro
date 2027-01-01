@@ -66,9 +66,9 @@ class SimpleEvaluator:
             },
         }
 
-    def _angle_mapping(self) -> Dict[str, List[str]]:
+    def _angle_mapping(self, means, targets) -> Dict[str, List[str]]:
         """把 MediaPipe 角度字段映射到规则库里的中文角度名。"""
-        return {
+        mapping = {
             "left_knee": ["膝关节", "支撑腿膝关节", "前腿膝关节", "后腿膝关节"],
             "right_knee": ["膝关节", "支撑腿膝关节", "前腿膝关节", "后腿膝关节"],
             "left_hip": ["髋关节", "抬髋关节"],
@@ -79,6 +79,18 @@ class SimpleEvaluator:
             "right_shoulder": ["肩关节", "手臂伸展"],
         }
 
+        # Infer roles independently of camera mirroring for bent-leg poses.
+        if "left_knee" in means and "right_knee" in means:
+            bent, straight = sorted(("left", "right"), key=lambda s: means[s + "_knee"])
+            if "前腿膝关节" in targets:
+                mapping[bent + "_knee"] = ["前腿膝关节"]
+                mapping[straight + "_knee"] = ["后腿膝关节"]
+            if "支撑腿膝关节" in targets:
+                mapping[bent + "_knee"] = []
+                if "抬髋关节" in targets:
+                    mapping[straight + "_hip"] = []
+        return mapping
+
     def _calculate_accuracy(self, stats: Dict, pose_standards: Dict) -> int:
         """计算角度准确性评分 (0-40分)"""
         pose_standards = self._normalize_pose_standards(pose_standards)
@@ -87,7 +99,7 @@ class SimpleEvaluator:
 
         mean_angles = stats["mean"]
         standard_angles = pose_standards["angles"]
-        angle_mapping = self._angle_mapping()
+        angle_mapping = self._angle_mapping(mean_angles, standard_angles)
 
         # 计算符合标准的角度数量
         compliant_count = 0
@@ -103,7 +115,7 @@ class SimpleEvaluator:
                     break
 
         if total_checks == 0:
-            return 25  # 默认分数
+            raise ValueError("No measurable angles match this pose")
 
         # 符合标准的角度占比越高，准确性得分越高。
         accuracy_ratio = compliant_count / total_checks
@@ -112,7 +124,7 @@ class SimpleEvaluator:
     def _calculate_coordination(self, stats: Dict, stability_score: float) -> int:
         """计算整体协调性评分 (0-30分)"""
         # 基于角度标准差来评估协调性
-        if "std" not in stats:
+        if not stats.get("std"):
             return 15  # 默认中等分数
 
         std_angles = stats["std"]
@@ -137,7 +149,7 @@ class SimpleEvaluator:
 
         mean_angles = stats["mean"]
         standard_angles = pose_standards["angles"]
-        angle_mapping = self._angle_mapping()
+        angle_mapping = self._angle_mapping(mean_angles, standard_angles)
 
         # 检查角度是否符合标准
         for measured_name, measured_value in mean_angles.items():
@@ -154,12 +166,8 @@ class SimpleEvaluator:
                         )
                     break
 
-        # 如果问题不足2个,添加常见问题
-        if len(problems) < 2 and "common_errors" in pose_standards:
-            common_errors = pose_standards["common_errors"]
-            problems.extend(common_errors[: 2 - len(problems)])
-
-        return problems[:3]  # 最多3个问题
+        # Only report deviations observed in this sample.
+        return list(dict.fromkeys(problems))[:3]
 
     def _generate_suggestions(self, problems: List[str], pose_standards: Dict) -> List[str]:
         """生成改进建议"""
@@ -180,13 +188,4 @@ class SimpleEvaluator:
                 elif "角度" in problem:
                     suggestions.append("微调角度,逐渐达到标准范围")
 
-        # 如果建议不足2个,添加通用建议
-        if len(suggestions) < 2:
-            suggestions.extend(
-                [
-                    "多练习核心力量,提高身体稳定性",
-                    "在镜子前练习,及时纠正错误姿势",
-                ][: 2 - len(suggestions)]
-            )
-
-        return suggestions[:3]  # 最多3条建议
+        return list(dict.fromkeys(suggestions))[:3]

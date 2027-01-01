@@ -22,14 +22,16 @@ auth_bp = Blueprint("auth", __name__)
 @auth_bp.post("/register")
 def register():
     context = current_app.config["YOGA_CONTEXT"]
-    data = request.get_json(force=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not all(isinstance(v, str) for v in data.values()):
+        return jsonify(error="Expected a JSON object with text fields"), 400
     username = data.get("username", "").strip()
     password = data.get("password", "").strip()
     email = data.get("email", "").strip()
 
     if not username or not password:
         return jsonify({"error": "Username and password are required"}), 400
-    if context.db.get_user_by_username(username):
+    if username.casefold() == "admin" or context.db.get_user_by_username(username):
         return jsonify({"error": "Username already exists"}), 409
 
     user_id = context.db.create_user(username, hash_password(password), email, role="user")
@@ -50,7 +52,9 @@ def register():
 @auth_bp.post("/login")
 def login():
     context = current_app.config["YOGA_CONTEXT"]
-    data = request.get_json(force=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not all(isinstance(v, str) for v in data.values()):
+        return jsonify(error="Expected a JSON object with text fields"), 400
     username = data.get("username", "").strip()
     password = data.get("password", "").strip()
 
@@ -80,7 +84,9 @@ def login():
 
 @auth_bp.post("/refresh")
 def refresh_token():
-    data = request.get_json(force=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not all(isinstance(v, str) for v in data.values()):
+        return jsonify(error="Expected a JSON object with text fields"), 400
     refresh_token_value = data.get("refresh_token", "").strip()
     if not refresh_token_value:
         return jsonify({"error": "refresh_token is required"}), 400
@@ -96,6 +102,8 @@ def refresh_token():
 def logout(user):
     token = get_auth_token()
     body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict) or not isinstance(body.get("refresh_token", ""), str):
+        return jsonify(error="Invalid refresh token"), 400
     refresh_token_value = body.get("refresh_token")
 
     if token:

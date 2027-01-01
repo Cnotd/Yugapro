@@ -3,12 +3,12 @@
  */
 
 // Initialize API client - 使用 Python Flask 后端
-const api = new YogaAPI('http://localhost:5000/api');
+const api = new YogaAPI();
 
 // App State
 let appState = {
     selectedVideo: null,
-    selectedPose: 'Mountain Pose',  // 默认值，必须与后端数据匹配
+    selectedPose: 'Downward Dog',  // 默认值，必须与后端数据匹配
     poseStandards: [],
     currentAssessmentId: null,
     assessmentResult: null,
@@ -18,15 +18,53 @@ let appState = {
     }
 };
 
-// 中英文映射 - 必须与后端数据匹配
-const poseNameMap = {
-    '山式': 'Mountain Pose',
-    '树式': 'Tree Pose',
-    '战士二式': 'Warrior II',
-    '三角式': 'Triangle Pose',
-    '椅子式': 'Chair Pose',
-    '半月式': 'Half Moon Pose'
-};
+function escapeText(value) {
+    const node = document.createElement('span');
+    node.textContent = String(value);
+    return node.innerHTML;
+}
+
+function listText(element, lines) {
+    element.replaceChildren(...(lines.length ? lines : ['暂无']).map(line => {
+        const item = document.createElement('li');
+        item.textContent = line;
+        return item;
+    }));
+}
+
+const source = {simple_evaluator: '本地规则', test_mode: '测试数据', qwen: 'Qwen', ollama: 'Ollama'};
+let demoRequest;
+async function previewBend() {
+    demoRequest?.abort();
+    demoRequest = new AbortController();
+    const signal = demoRequest.signal;
+    const angle = document.getElementById('demo-angle');
+    const score = document.getElementById('demo-score');
+    try {
+        const bend = document.getElementById('bend').value;
+        const response = await fetch('/api/demo?bend=' + bend, {signal});
+        if (!response.ok) throw new Error('Demo unavailable');
+        const demo = await response.json();
+        if (signal.aborted) return;
+        const points = demo.points.slice(0, 6).map(p => [400 * p.x, 400 * p.y - 100]);
+        document.getElementById('demo-line').setAttribute('points', points.join(' '));
+        const joints = points.map(([x, y]) => {
+            const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            dot.setAttribute('cx', x);
+            dot.setAttribute('cy', y);
+            dot.setAttribute('r', 7);
+            return dot;
+        });
+        document.getElementById('demo-joints').replaceChildren(...joints);
+        angle.textContent = '左膝 ' + demo.angle_data.mean.left_knee.toFixed(1) + '°';
+        score.textContent = '规则评分 ' + demo.total_score + ' / 100';
+    } catch (error) {
+        if (!signal.aborted) {
+            angle.textContent = '示例暂不可用';
+            score.textContent = '';
+        }
+    }
+}
 
 // DOM Elements
 const elements = {
@@ -64,6 +102,17 @@ const elements = {
  */
 async function initApp() {
     try {
+        document.getElementById('bend').addEventListener('input', previewBend);
+        previewBend();
+        const health = await api.healthCheck();
+        document.getElementById('privacy-note').textContent = {
+            test_mode: '测试模式：只返回模拟结果，请勿上传私人视频。',
+            rules: '本地规则模式 · 不调用外部模型。',
+            qwen: '云端模式 · 评估会将一张关键帧和角度摘要发送至 Qwen。',
+            ollama: 'Ollama 模式 · 一张关键帧和角度摘要将发送到所配置的模型服务。'
+        }[health.feedback] || '请确认后端的数据处理方式。';
+        document.getElementById('privacy-note').textContent += health.keep_uploads
+            ? ' 服务会保留原视频。' : ' 处理后删除原视频，保留评估记录。';
         await loadAuthState();
         await loadPoseStandards();
         await loadStats();
@@ -83,15 +132,7 @@ async function loadPoseStandards() {
         appState.poseStandards = await api.getPoseStandards();
         renderPoseGrid();
     } catch (error) {
-        console.warn('Using default pose standards');
-        appState.poseStandards = [
-            { pose_name: '下犬式', pose_name_en: 'Downward Dog', difficulty_level: '初级' },
-            { pose_name: '树式', pose_name_en: 'Tree Pose', difficulty_level: '初级' },
-            { pose_name: '战士一式', pose_name_en: 'Warrior I', difficulty_level: '中级' },
-            { pose_name: '三角式', pose_name_en: 'Triangle Pose', difficulty_level: '中级' },
-            { pose_name: '半月式', pose_name_en: 'Half Moon Pose', difficulty_level: '中级' }
-        ];
-        renderPoseGrid();
+        elements.poseGrid.textContent = '体式列表加载失败，请刷新页面。';
     }
 }
 
@@ -259,12 +300,12 @@ function handleVideoFile(file) {
         return;
     }
 
-    const validTypes = ['video/mp4', 'video/avi', 'video/quicktime'];
-    if (!validTypes.includes(file.type)) {
+    if (!/\.(mp4|avi|mov)$/i.test(file.name) || !file.size) {
         alert('不支持的视频格式');
         return;
     }
 
+    clearVideo();
     appState.selectedVideo = file;
 
     // Show preview
@@ -282,7 +323,10 @@ function handleVideoFile(file) {
  */
 function clearVideo() {
     appState.selectedVideo = null;
-    elements.previewVideo.src = '';
+    if (elements.previewVideo.src.startsWith('blob:')) URL.revokeObjectURL(elements.previewVideo.src);
+    elements.previewVideo.removeAttribute('src');
+    elements.videoInput.value = '';
+    elements.resultSection.style.display = 'none';
     elements.uploadArea.style.display = 'block';
     elements.uploadPreview.style.display = 'none';
     elements.assessBtn.disabled = true;
@@ -292,41 +336,24 @@ function clearVideo() {
  * Render pose selection grid
  */
 function renderPoseGrid() {
-    const icons = {
-        'Mountain Pose': 'fa-mountain',
-        'Tree Pose': 'fa-tree',
-        'Warrior II': 'fa-shield-alt',
-        'Triangle Pose': 'fa-triangle',
-        'Chair Pose': 'fa-chair',
-        'Half Moon Pose': 'fa-moon'
-    };
-    
-    // 反向映射：英文 -> 中文
-    const EnglishToChinese = Object.entries(poseNameMap).reduce((acc, [cn, en]) => {
-        acc[en] = cn;
-        return acc;
-    }, {});
-
     elements.poseGrid.innerHTML = appState.poseStandards.map(pose => {
-        const englishName = pose.pose_name;
-        const chineseName = EnglishToChinese[englishName] || englishName;
-        const isSelected = englishName === appState.selectedPose;
-        
+        const selected = pose.pose_name === appState.selectedPose;
         return `
-            <div class="pose-card ${isSelected ? 'selected' : ''}"
-                 data-pose="${englishName}">
-                <i class="fas ${icons[englishName] || icons[chineseName] || 'fa-user'}"></i>
-                <h4>${chineseName}</h4>
-                <span>${pose.difficulty_level || ''}</span>
-            </div>
+            <button type="button" class="pose-card ${selected ? 'selected' : ''}"
+                    data-pose="${escapeText(pose.pose_name).replaceAll('"', '&quot;')}"
+                    aria-pressed="${selected}">
+                <strong>${escapeText(pose.pose_name_cn)}</strong>
+                <span>${escapeText(pose.difficulty_level)}</span>
+            </button>
         `;
     }).join('');
 
     // Add click handlers
     document.querySelectorAll('.pose-card').forEach(card => {
         card.addEventListener('click', () => {
-            document.querySelectorAll('.pose-card').forEach(c => c.classList.remove('selected'));
+            document.querySelectorAll('.pose-card').forEach(c => { c.classList.remove('selected'); c.setAttribute('aria-pressed', 'false'); });
             card.classList.add('selected');
+            card.setAttribute('aria-pressed', 'true');
             appState.selectedPose = card.dataset.pose;  // 使用英文名
         });
     });
@@ -341,6 +368,7 @@ async function startAssessment() {
         return;
     }
 
+    elements.resultSection.style.display = "none";
     // Show processing overlay
     elements.processingOverlay.style.display = 'flex';
     const progressFill = document.getElementById('progress-fill');
@@ -355,7 +383,7 @@ async function startAssessment() {
 
         // 后端返回 id，不是 assessment_id
         appState.currentAssessmentId = uploadResult.id || uploadResult.assessment_id;
-        progressFill.style.width = '50%';
+        progressFill.style.width = '15%';
 
         // 轮询期间只更新进度条，不直接假设后端已经生成结果。
         const result = await api.pollAssessment(
@@ -393,32 +421,35 @@ function showResults(result) {
     const problems = Array.isArray(result.problems) ? result.problems : [];
     const suggestions = Array.isArray(result.suggestions) ? result.suggestions : [];
 
+    document.getElementById('result-source').textContent =
+        '评分来源 · ' + (source[result.model_used] || '未知') +
+        (result.frame_count ? '　检测到人体 ' + result.detected_frames + ' / ' + result.frame_count + ' 帧' : '');
     // Animate total score
     animateScore('total-score', result.total_score);
     animateScoreRing(result.total_score);
 
     // Structure score
-    document.getElementById('structure-score').textContent = `${result.structure_score.toFixed(0)}/60`;
-    document.getElementById('structure-fill').style.width = `${(result.structure_score / 60) * 100}%`;
+    document.getElementById('structure-score').textContent = `${result.structure_score.toFixed(0)}/40`;
+    document.getElementById('structure-fill').style.width = `${(result.structure_score / 40) * 100}%`;
 
     // Alignment score
     document.getElementById('alignment-score').textContent = `${result.alignment_score.toFixed(0)}/30`;
     document.getElementById('alignment-fill').style.width = `${(result.alignment_score / 30) * 100}%`;
 
     // Stability score
-    document.getElementById('stability-score').textContent = `${result.stability_score.toFixed(0)}/10`;
-    document.getElementById('stability-fill').style.width = `${(result.stability_score / 10) * 100}%`;
+    document.getElementById('stability-score').textContent = `${result.stability_score.toFixed(0)}/30`;
+    document.getElementById('stability-fill').style.width = `${(result.stability_score / 30) * 100}%`;
 
     // Render angle chart
     renderAngleChart(angleData);
 
     // Render problems
     const problemsList = document.getElementById('problems-list');
-    problemsList.innerHTML = problems.map(p => `<li>${p}</li>`).join('');
+    listText(problemsList, problems);
 
     // Render suggestions
     const suggestionsList = document.getElementById('suggestions-list');
-    suggestionsList.innerHTML = suggestions.map(s => `<li>${s}</li>`).join('');
+    listText(suggestionsList, suggestions);
 
     // Scroll to results
     elements.resultSection.scrollIntoView({ behavior: 'smooth' });
@@ -544,7 +575,7 @@ async function loadHistory() {
 
         elements.historyList.innerHTML = assessments.map(item => {
             // 历史记录来自数据库归档，字段可能随版本演进，因此渲染时保留兜底值。
-            const timestamp = new Date(item.created_at || item.timestamp || Date.now()).toLocaleString();
+            const timestamp = new Date(item.assessment_time || item.created_at || item.timestamp || Date.now()).toLocaleString();
             const statusText = item.status ? item.status.toUpperCase() : 'COMPLETED';
             const score = item.total_score?.toFixed ? item.total_score.toFixed(0) : item.total_score || 'N/A';
             const summary = item.summary || item.result_summary || item.notes || '';
@@ -553,21 +584,21 @@ async function loadHistory() {
                 <div class="history-card">
                     <div class="history-header">
                         <div>
-                            <h4>${item.pose_name || '未知动作'}</h4>
+                            <h4>${escapeText(item.pose_name || '未知动作')}</h4>
                             <span class="history-meta">${timestamp}</span>
                         </div>
-                        <span class="badge ${statusText === 'COMPLETED' ? 'badge-success' : 'badge-warning'}">${statusText}</span>
+                        <span class="badge ${statusText === 'COMPLETED' ? 'badge-success' : 'badge-warning'}">${escapeText(statusText)}</span>
                     </div>
                     <div class="history-body">
                         <div class="history-row">
                             <span>得分</span>
-                            <strong>${score}</strong>
+                            <strong>${escapeText(score)}</strong>
                         </div>
                         <div class="history-row">
-                            <span>等级</span>
-                            <strong>${item.pose_level || item.difficulty_level || '未知'}</strong>
+                            <span>评分来源</span>
+                            <strong>${escapeText(source[item.model_used] || '旧版记录')}</strong>
                         </div>
-                        ${summary ? `<p class="history-summary">${summary}</p>` : ''}
+                        ${summary ? `<p class="history-summary">${escapeText(summary)}</p>` : ''}
                     </div>
                 </div>
             `;
@@ -618,6 +649,8 @@ function clearAuthState() {
     appState.auth.loggedIn = false;
     appState.auth.user = null;
     api.clearSession();
+    clearVideo();
+    elements.historyList.replaceChildren();
     updateAuthUI();
 }
 
@@ -768,8 +801,8 @@ const activeLabel = user.is_active ? '禁用' : '启用';
 
         return `
             <tr data-user-id="${user.id}">
-                <td>${user.username}</td>
-                <td>${user.email || '—'}</td>
+                <td>${escapeText(user.username)}</td>
+                <td>${escapeText(user.email || '—')}</td>
                 <td>
                     <select class="admin-role-select" data-user-id="${user.id}">
                         ${roleOptions}
@@ -855,7 +888,7 @@ function showOfflineMode() {
     offlineNotice.className = 'offline-notice';
     offlineNotice.innerHTML = `
         <i class="fas fa-wifi"></i>
-        当前处于离线模式，请确保后端服务已启动 (http://localhost:8080)
+        当前处于离线模式，请确保后端服务已启动
     `;
     offlineNotice.style.cssText = `
         background: var(--warning);
