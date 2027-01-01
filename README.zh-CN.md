@@ -1,5 +1,7 @@
 # Yugapro 瑜伽动作评估
 
+[v1.1.0](CHANGELOG.md) · [MIT](LICENSE)
+
 [English](README.md) · [测试与贡献](CONTRIBUTING.md) · [数据与隐私](SECURITY.md)
 
 首页可以直接拖动下犬式的膝关节，观察角度和得分的变化。示例用 12 帧合成坐标计算，无需注册或上传视频。默认规则评分在本机完成。
@@ -41,4 +43,4 @@ $env:YOGA_DB_PATH = "$env:LOCALAPPDATA\Yugapro\history.db"
 - 摄像角度、身体遮挡、前后腿判断和检测缺帧都会影响分数。猫牛式所需的脊柱屈伸尚无法测量。当前得分只适合实验和学习，不具备临床验证。
 - 旧版 Python 界面及[归档脚本](tools/archive_results.py)独立保留。本文只介绍 Flask 版本。
 
-原 README 标注 MIT License，当前版本缺少独立许可证文件。再分发前请与维护者核实代码、论文、录像和第三方素材各自的授权范围。
+Yugapro 自有软件和配套文档采用 [MIT 许可证](LICENSE)。论文、图片、数据和第三方组件等除外，详见[授权范围](NOTICE.md)。

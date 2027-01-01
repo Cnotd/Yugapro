@@ -1,5 +1,7 @@
 # Yugapro
 
+[v1.1.0](CHANGELOG.md) · [MIT](LICENSE)
+
 [中文说明](README.zh-CN.md) · [Tests and contributions](CONTRIBUTING.md) · [Privacy](SECURITY.md)
 
 **Explore how joint angles affect a yoga pose score.** Move the knee in a synthetic Downward Dog, then inspect the same calculation on your own short clip. The Chinese web interface runs locally. The default rules need no API key, GPU, or hosted model.
@@ -74,4 +76,4 @@ The instructions cover the Flask app. The earlier Python UI, [archive tools](too
 
 ## License
 
-The original README identifies the project as MIT License. The repository has no standalone license file at this revision. Confirm scope with the maintainer before redistributing code, thesis materials, recordings or third-party assets.
+Original Yugapro software and accompanying software documentation are available under the [MIT License](LICENSE). See [licensing scope](NOTICE.md) for exclusions, including thesis materials, images, data and third-party components.

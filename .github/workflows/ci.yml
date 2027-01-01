@@ -38,3 +38,39 @@ jobs:
       - run: python -m pip install -r requirements-video.txt
       - run: python -m pip check
       - run: python -m unittest discover -s tests/video -v
+  release:
+    needs: [offline, video]
+    if: >-
+      github.event_name == 'push' && github.repository == 'Cnotd/Yugapro' &&
+      github.ref == 'refs/heads/main' &&
+      startsWith(github.event.head_commit.message, '[release] v1.1.0 ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Package application source
+        run: |
+          set -euo pipefail
+          grep -Fx '__version__ = "1.1.0"' src/__init__.py
+          git archive --format=zip --prefix=Yugapro-1.1.0/ -o Yugapro-1.1.0.zip HEAD
+          unzip -Z1 Yugapro-1.1.0.zip > "$RUNNER_TEMP/files"
+          if grep -E '^Yugapro-1.1.0/(thesis_documents|images|data)/' "$RUNNER_TEMP/files"; then exit 1; fi
+          for file in LICENSE NOTICE.md python_api.py; do
+            grep -Fx "Yugapro-1.1.0/$file" "$RUNNER_TEMP/files"
+          done
+          sha256sum Yugapro-1.1.0.zip > SHA256SUMS
+          sed "s|](|](https://github.com/$GITHUB_REPOSITORY/blob/v1.1.0/|g" CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+      - name: Publish stable v1.1.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY.git" refs/tags/v1.1.0 > "$RUNNER_TEMP/tag"
+          test ! -s "$RUNNER_TEMP/tag"
+          gh release create v1.1.0 Yugapro-1.1.0.zip SHA256SUMS \
+            --target "$GITHUB_SHA" --latest --title "Yugapro v1.1.0 · Local assessment and interactive demo" \
+            --notes-file "$RUNNER_TEMP/notes.md"
